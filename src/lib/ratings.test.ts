@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clampRating, formatStarRating } from './ratings';
+import { clampRating, formatRatingOutOfFive, formatStarRating } from './ratings';
 
 describe('clampRating', () => {
     it('returns the value unchanged when within range', () => {
@@ -47,5 +47,26 @@ describe('formatStarRating', () => {
 
     it('is deterministic for the same input', () => {
         expect(formatStarRating(3.5)).toBe(formatStarRating(3.5));
+    });
+});
+
+describe('formatRatingOutOfFive', () => {
+    it('returns a no-rating message when rating is null', () => {
+        expect(formatRatingOutOfFive(null)).toBe('No rating yet');
+    });
+
+    it.each([
+        [0, '0.0 / 5'],
+        [3, '3.0 / 5'],
+        [4.5, '4.5 / 5'],
+        [3.27, '3.3 / 5'],
+        [5, '5.0 / 5'],
+    ])('formats %s as "%s"', (rating: number, expected: string) => {
+        expect(formatRatingOutOfFive(rating)).toBe(expected);
+    });
+
+    it('clamps ratings outside the 0–5 range', () => {
+        expect(formatRatingOutOfFive(-1)).toBe('0.0 / 5');
+        expect(formatRatingOutOfFive(6)).toBe('5.0 / 5');
     });
 });

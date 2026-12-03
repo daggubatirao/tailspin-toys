@@ -24,6 +24,23 @@ test.describe('Game Listing and Navigation', () => {
     });
   });
 
+  test('should display a rating out of 5 on every game card', async ({ page }) => {
+    await test.step('Navigate to homepage', async () => {
+      await page.goto('/');
+      await expect(page.getByTestId('games-grid')).toBeVisible();
+    });
+
+    await test.step('Verify each card shows a rating out of 5 or a no-rating message', async () => {
+      const gameCards = page.getByTestId('game-card');
+      const ratings = page.getByTestId('game-card-rating');
+      await expect(ratings).toHaveCount(await gameCards.count());
+
+      for (const rating of await ratings.all()) {
+        await expect(rating).toHaveText(/^(?:★ Rating: \d\.\d \/ 5|Rating: No rating yet)$/);
+      }
+    });
+  });
+
   test('should navigate to correct game details page when clicking on a game', async ({ page }) => {
     let gameId: string | null;
     let gameTitle: string | null;
