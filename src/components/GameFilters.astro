@@ -1,0 +1,72 @@
+---
+import type { Category, Publisher } from '../types/game';
+import { CATEGORY_PARAM, PUBLISHER_PARAM } from '../lib/filters';
+
+/** Props for the game filter panel (category and publisher checkbox groups). */
+interface Props {
+    /** Categories to offer as checkboxes, in display order. */
+    categories: Category[];
+    /** Publishers to offer as checkboxes, in display order. */
+    publishers: Publisher[];
+    /** Total number of games, used for the initial results count. */
+    totalCount: number;
+}
+
+const { categories, publishers, totalCount } = Astro.props;
+
+const groups = [
+    { legend: 'Category', name: CATEGORY_PARAM, options: categories },
+    { legend: 'Publisher', name: PUBLISHER_PARAM, options: publishers },
+];
+---
+
+<form
+    aria-label="Filter games"
+    class="mb-6 bg-slate-800/60 backdrop-blur-sm rounded-xl border border-slate-700/50 p-6 shadow-lg"
+    data-testid="game-filters"
+    data-game-filters
+>
+    <div class="grid gap-6 md:grid-cols-2">
+        {groups.map((group) => (
+            <fieldset data-testid={`${group.name}-filters`}>
+                <legend class="text-sm font-semibold uppercase tracking-wide text-slate-300 mb-3">
+                    {group.legend}
+                </legend>
+                <div class="flex flex-wrap gap-2">
+                    {group.options.map((option) => (
+                        <label class="inline-flex items-center gap-2 cursor-pointer rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-700 transition-colors duration-200 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-900/40">
+                            <input
+                                type="checkbox"
+                                name={group.name}
+                                value={option.id}
+                                class="h-4 w-4 accent-blue-500 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                data-testid={`${group.name}-filter-${option.id}`}
+                            />
+                            {option.name}
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
+        ))}
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p
+            role="status"
+            aria-live="polite"
+            class="text-sm text-slate-300"
+            data-testid="filter-results-count"
+        >
+            Showing {totalCount} of {totalCount} games
+        </p>
+        <button
+            type="button"
+            hidden
+            class="rounded-lg px-4 py-2 text-sm font-medium text-slate-100 bg-slate-700 hover:bg-slate-600 transition-colors duration-200 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            data-testid="clear-filters"
+            data-clear-filters
+        >
+            Clear filters
+        </button>
+    </div>
+</form>

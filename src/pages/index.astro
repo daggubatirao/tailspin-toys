@@ -1,14 +1,20 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import GameCard from '../components/GameCard.astro';
+import GameFilters from '../components/GameFilters.astro';
 import PageHero from '../components/PageHero.astro';
 import EmptyState from '../components/EmptyState.astro';
 import { getDatabase } from '../lib/db';
-import { getAllGames } from '../lib/games';
+import { getAllCategories, getAllGames, getAllPublishers } from '../lib/games';
 
 export const prerender = true;
 
-const games = await getAllGames(getDatabase());
+const db = getDatabase();
+const [games, categories, publishers] = await Promise.all([
+  getAllGames(db),
+  getAllCategories(db),
+  getAllPublishers(db),
+]);
 ---
 
 <Layout title="Tailspin Toys - Crowdfunding your new favorite game!">
@@ -24,10 +30,130 @@ const games = await getAllGames(getDatabase());
       {games.length === 0 ? (
         <EmptyState text="No games available at the moment." />
       ) : (
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="games-grid">
-          {games.map((game) => <GameCard game={game} />)}
-        </div>
+        <>
+          <GameFilters categories={categories} publishers={publishers} totalCount={games.length} />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="games-grid">
+            {games.map((game) => <GameCard game={game} />)}
+          </div>
+
+          <div hidden data-testid="filter-empty-state" data-filter-empty-state>
+            <EmptyState>
+              <p class="text-slate-300 mb-4">No games match the selected filters.</p>
+              <button
+                type="button"
+                class="rounded-lg px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors duration-200 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                data-testid="filter-empty-clear"
+                data-clear-filters
+              >
+                Clear filters
+              </button>
+            </EmptyState>
+          </div>
+        </>
       )}
     </div>
   </div>
 </Layout>
+
+<script>
+  import {
+    CATEGORY_PARAM,
+    PUBLISHER_PARAM,
+    filtersToSearchParams,
+    matchesFilters,
+    parseFilters,
+    type GameFilters,
+  } from '../lib/filters';
+
+  const form = document.querySelector<HTMLFormElement>('[data-game-filters]');
+
+  if (form) {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="game-card"]'));
+    const grid = document.querySelector<HTMLElement>('[data-testid="games-grid"]');
+    const emptyState = document.querySelector<HTMLElement>('[data-filter-empty-state]');
+    const resultsCount = form.querySelector<HTMLElement>('[data-testid="filter-results-count"]');
+    const headerClear = form.querySelector<HTMLButtonElement>('[data-testid="clear-filters"]');
+    const checkboxes = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+
+    /**
+     * Converts a card's `data-*` id attribute to a number.
+     *
+     * @param value - The raw attribute value, if present.
+     * @returns The numeric id, or `null` when the attribute is missing.
+     */
+    const toId = (value: string | undefined): number | null => (value ? Number(value) : null);
+
+    /**
+     * Collects the ids of the checked checkboxes in one filter group.
+     *
+     * @param name - The checkbox group name (`category` or `publisher`).
+     * @returns The checked ids, in DOM order.
+     */
+    const checkedIds = (name: string): number[] =>
+      checkboxes.filter((box) => box.checked && box.name === name).map((box) => Number(box.value));
+
+    /**
+     * Reads the current filter selection from the checkboxes.
+     *
+     * @returns The selected filters.
+     */
+    const readForm = (): GameFilters => ({
+      categoryIds: checkedIds(CATEGORY_PARAM),
+      publisherIds: checkedIds(PUBLISHER_PARAM),
+    });
+
+    /**
+     * Checks exactly the checkboxes that correspond to the given filters.
+     *
+     * @param filters - The filters to reflect in the form.
+     */
+    const writeForm = (filters: GameFilters): void => {
+      for (const box of checkboxes) {
+        const ids = box.name === CATEGORY_PARAM ? filters.categoryIds : filters.publisherIds;
+        box.checked = ids.includes(Number(box.value));
+      }
+    };
+
+    /**
+     * Shows matching cards, hides the rest, updates the results count, the
+     * empty state, the clear button, and syncs the filters to the URL.
+     *
+     * @param filters - The filters to apply.
+     */
+    const apply = (filters: GameFilters): void => {
+      let visible = 0;
+      for (const card of cards) {
+        const match = matchesFilters(toId(card.dataset.categoryId), toId(card.dataset.publisherId), filters);
+        card.hidden = !match;
+        if (match) visible++;
+      }
+
+      const active = filters.categoryIds.length + filters.publisherIds.length > 0;
+      if (grid) grid.hidden = visible === 0;
+      if (emptyState) emptyState.hidden = visible !== 0;
+      if (headerClear) headerClear.hidden = !active;
+      if (resultsCount) resultsCount.textContent = `Showing ${visible} of ${cards.length} games`;
+
+      const query = filtersToSearchParams(filters).toString();
+      const url = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', url);
+    };
+
+    form.addEventListener('change', () => apply(readForm()));
+    form.addEventListener('submit', (event) => event.preventDefault());
+
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-clear-filters]')) {
+      button.addEventListener('click', () => {
+        const cleared: GameFilters = { categoryIds: [], publisherIds: [] };
+        writeForm(cleared);
+        apply(cleared);
+        checkboxes[0]?.focus();
+      });
+    }
+
+    // Restore filters from a shared/deep link; unknown ids are dropped by re-reading the form.
+    writeForm(parseFilters(new URLSearchParams(window.location.search)));
+    apply(readForm());
+  }
+</script>
