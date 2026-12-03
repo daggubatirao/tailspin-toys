@@ -10,6 +10,11 @@ Tailspin Toys is a crowdfunding platform for games with a developer theme. The p
 - **Vitest** — unit tests for the data layer and pure transforms.
 - **Playwright** — end-to-end tests run against the built static site.
 
+## Features
+
+- **Game catalog**: the home page lists every game with its category, publisher, and rating. Each game links to its own details page.
+- **Filter by category and publisher**: the home page has checkbox filters. Checking several options in one group shows games that match any of them. Category and publisher filters combine, so a game must match both. Filters live in the query string (for example `/?category=1&category=3&publisher=2`), so filtered views can be shared or bookmarked. Filtering runs in the browser through a small scoped script. The matching logic is in `src/lib/filters.ts`, and the build-time data helpers are `getGames(db, filters)`, `getAllCategories`, and `getAllPublishers` in `src/lib/games.ts`.
+
 Development commands are defined in `package.json`: npm runs Astro for the dev server, static build, and preview. The `predev` and `prebuild` npm hooks run the TypeScript database migration and seed tasks in `db/`, writing to the gitignored `tailspin.db` file.
 
 ## Using this template
